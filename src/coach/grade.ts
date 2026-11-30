@@ -3,6 +3,7 @@ import type {
 	ClipLabels,
 	ClipRun,
 	ScriptError,
+	ScriptRun,
 	SyntaxIssue,
 } from "#/runtimes/cv/types";
 
@@ -39,33 +40,11 @@ export function grade(
 		};
 	}
 
-	const crashed = runs.find((run) => run.status === "error" && run.error);
-	if (crashed?.error) {
-		return {
-			passed: false,
-			title: "Your code crashed",
-			message: friendlyError(crashed.error),
-			line: crashed.error.line ?? undefined,
-			clips: [],
-		};
-	}
-	if (runs.some((run) => run.status === "timeout")) {
-		return {
-			passed: false,
-			title: "Too slow",
-			message:
-				"Check ran out of time. Look for a loop that never ends, or one that never calls `cap.read()`.",
-			clips: [],
-		};
-	}
-	if (runs.some((run) => run.status === "stopped")) {
-		return {
-			passed: false,
-			title: "Stopped",
-			message: "You stopped the check before it finished.",
-			clips: [],
-		};
-	}
+	const failed = runFailure(
+		runs,
+		"Check ran out of time. Look for a loop that never ends, or one that never calls `cap.read()`.",
+	);
+	if (failed) return failed;
 	if (runs.length && runs.every((run) => run.framesRead === 0)) {
 		return {
 			passed: false,
@@ -103,6 +82,62 @@ export function grade(
 		line: failing?.line,
 		clips,
 	};
+}
+
+/** Grades a lesson 2 Check, which tests the script's functions instead of playing clips. */
+export function gradeTests(
+	level: Level,
+	source: string,
+	run: ScriptRun,
+): Grade {
+	const failed = runFailure(
+		[run],
+		"Check ran out of time. Look for a loop that never ends: a `while` whose condition never turns False, or a `for` over a huge `range`.",
+	);
+	if (failed) return failed;
+	const results = level.tests?.measure(run, source) ?? [];
+	const failing = results.find((result) => !result.passed);
+	if (results.length && !failing) {
+		return {
+			passed: true,
+			title: `Level ${level.number} complete`,
+			message: level.why,
+			clips: results,
+		};
+	}
+	return {
+		passed: false,
+		title: "Not yet",
+		message: failing?.coach ?? "Close. Check the hints and run it again.",
+		line: failing?.line,
+		clips: results,
+	};
+}
+
+/** A crash, a timeout or a stop, which end a check before any grading. */
+function runFailure(runs: ScriptRun[], slow: string): Grade | null {
+	const crashed = runs.find((run) => run.status === "error" && run.error);
+	if (crashed?.error) {
+		return {
+			passed: false,
+			title: "Your code crashed",
+			message: friendlyError(crashed.error),
+			line: crashed.error.line ?? undefined,
+			clips: [],
+		};
+	}
+	if (runs.some((run) => run.status === "timeout")) {
+		return { passed: false, title: "Too slow", message: slow, clips: [] };
+	}
+	if (runs.some((run) => run.status === "stopped")) {
+		return {
+			passed: false,
+			title: "Stopped",
+			message: "You stopped the check before it finished.",
+			clips: [],
+		};
+	}
+	return null;
 }
 
 export function friendlySyntax(issue: SyntaxIssue): string {

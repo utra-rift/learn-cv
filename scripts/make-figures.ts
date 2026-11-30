@@ -5,7 +5,8 @@
 // a picture shows what a student's own code should produce. Deterministic;
 // rerun after changing the clips or the levels:
 //
-//   bun scripts/make-figures.ts
+//   bun scripts/make-figures.ts          (all of them)
+//   bun scripts/make-figures.ts aim      (only the ones made by aim())
 //
 // Where each picture is used is in src/levels/index.ts (`images` on a step).
 
@@ -35,6 +36,7 @@ for (const name of [
 	py.unpackArchive(bytes, "zip", { extractDir: "/clips" });
 }
 py.FS.mkdirTree("/tmp/fig");
+py.globals.set("ONLY", process.argv[2] ?? "");
 
 // No backslashes or dollar-braces below: this is Python inside a template.
 py.runPython(`
@@ -392,8 +394,97 @@ def armor():
         label(img, "plate", (plate[0] - 18, plate[1] + 34), VIOLET, 0.45)
     save("armor-result.jpg", img)
 
-for make in (tune, grey, pixels, hue_scale, morphology, contours, tracking, fingers, armor):
-    make()
+AMBER = (40, 180, 245)
+RED = (90, 90, 240)
+
+def arrow(img, a, b, color, thick=2):
+    cv2.arrowedLine(img, (int(a[0]), int(a[1])), (int(b[0]), int(b[1])), color, thick, cv2.LINE_AA, tipLength=0.12)
+
+def dashed(img, a, b, color, step=6):
+    n = max(1, int(math.dist(a, b) / step))
+    for i in range(0, n, 2):
+        p = (int(a[0] + (b[0] - a[0]) * i / n), int(a[1] + (b[1] - a[1]) * i / n))
+        q = (int(a[0] + (b[0] - a[0]) * (i + 1) / n), int(a[1] + (b[1] - a[1]) * (i + 1) / n))
+        cv2.line(img, p, q, color, 1, cv2.LINE_AA)
+
+def aim():
+    # Euler: the exact arc, and big steps that each go straight for dt.
+    img = np.full((H, W, 3), NAVY, np.uint8)
+    s, ox, oz = 48, 14, 210
+    v0, g = (5.2, 6.0), 9.81
+    to_px = lambda x, z: (int(ox + x * s), int(oz - z * s))
+    exact = [to_px(v0[0] * t, v0[1] * t - 0.5 * g * t * t) for t in np.linspace(0, 1.25, 80)]
+    cv2.polylines(img, [np.array(exact, np.int32).reshape(-1, 1, 2)], False, MUTED, 1, cv2.LINE_AA)
+    cv2.line(img, (0, oz), (W, oz), MUTED, 1)
+    p, v, dt = [0.0, 0.0], list(v0), 0.25
+    pts = [p[:]]
+    for _ in range(5):
+        p = [p[0] + v[0] * dt, p[1] + v[1] * dt]
+        v = [v[0], v[1] - g * dt]
+        pts.append(p[:])
+    for a, b in zip(pts, pts[1:]):
+        arrow(img, to_px(*a), to_px(*b), CYAN, 2)
+    for q in pts:
+        cv2.circle(img, to_px(*q), 3, INK, -1, cv2.LINE_AA)
+    label(img, "exact", (124, 150), MUTED, 0.42)
+    label(img, "Euler: straight for dt,", (150, 26), CYAN, 0.42)
+    label(img, "then turn", (150, 44), CYAN, 0.42)
+    label(img, "p + v dt", (to_px(*pts[1])[0] - 58, to_px(*pts[1])[1] + 4), INK, 0.38)
+    save("aim-euler.jpg", img)
+
+    # Speed, yaw and pitch: from the side (top half) and from above (bottom).
+    img = np.full((H, W, 3), NAVY, np.uint8)
+    cv2.line(img, (0, 120), (W, 120), MUTED, 1)
+    label(img, "SIDE", (270, 16), MUTED, 0.38)
+    label(img, "ABOVE", (262, 136), MUTED, 0.38)
+    o, L, pitch = (28, 104), 118, math.radians(35)
+    tip = (o[0] + L * math.cos(pitch), o[1] - L * math.sin(pitch))
+    dashed(img, o, (tip[0], o[1]), MUTED)
+    dashed(img, (tip[0], o[1]), tip, MUTED)
+    arrow(img, o, tip, CYAN)
+    cv2.ellipse(img, o, (34, 34), 0, -35, 0, INK, 1, cv2.LINE_AA)
+    label(img, "pitch", (66, 96), INK, 0.36)
+    label(img, "speed", (52, 52), CYAN, 0.42)
+    label(img, "flat", (70, 117), MUTED, 0.38)
+    label(img, "up", (int(tip[0]) + 5, 74), MUTED, 0.38)
+    label(img, "up = speed sin(pitch)", (156, 60), INK, 0.36)
+    label(img, "flat = speed cos(pitch)", (156, 80), INK, 0.36)
+    o, L, yaw = (28, 214), 104, math.radians(30)
+    tip = (o[0] + L * math.cos(yaw), o[1] - L * math.sin(yaw))
+    dashed(img, o, (tip[0], o[1]), MUTED)
+    dashed(img, (tip[0], o[1]), tip, MUTED)
+    arrow(img, o, tip, CYAN)
+    cv2.ellipse(img, o, (34, 34), 0, -30, 0, INK, 1, cv2.LINE_AA)
+    label(img, "yaw", (66, 208), INK, 0.36)
+    label(img, "flat", (50, 178), CYAN, 0.42)
+    label(img, "x (ahead)", (56, 230), MUTED, 0.36)
+    label(img, "y (left)", (int(tip[0]) + 5, 194), MUTED, 0.36)
+    label(img, "x = flat cos(yaw)", (196, 176), INK, 0.36)
+    label(img, "y = flat sin(yaw)", (196, 196), INK, 0.36)
+    save("aim-angles.jpg", img)
+
+    # Velocities add tip to tail: robot + shooter = ball.
+    img = np.full((H, W, 3), NAVY, np.uint8)
+    label(img, "ABOVE", (262, 16), MUTED, 0.38)
+    O, A, B = (60, 196), (60, 126), (230, 86)
+    tgt = (O[0] + (B[0] - O[0]) * 1.32, O[1] + (B[1] - O[1]) * 1.32)
+    d = (B[0] - O[0], B[1] - O[1])
+    n = math.hypot(*d)
+    perp = (-d[1] / n * 14, d[0] / n * 14)
+    cv2.line(img, (int(tgt[0] - perp[0]), int(tgt[1] - perp[1])), (int(tgt[0] + perp[0]), int(tgt[1] + perp[1])), RED, 4)
+    cv2.rectangle(img, (O[0] - 16, O[1] - 16), (O[0] + 16, O[1] + 16), MUTED, 1)
+    arrow(img, O, A, AMBER)
+    arrow(img, A, B, VIOLET)
+    arrow(img, O, B, CYAN)
+    label(img, "robot", (8, 160), AMBER, 0.42)
+    label(img, "shooter", (110, 94), VIOLET, 0.42)
+    label(img, "ball = shooter + robot", (120, 176), CYAN, 0.42)
+    label(img, "target", (220, 36), RED, 0.4)
+    save("aim-move.jpg", img)
+
+for make in (tune, grey, pixels, hue_scale, morphology, contours, tracking, fingers, armor, aim):
+    if ONLY in ("", make.__name__):
+        make()
 `);
 
 const names = (py.FS.readdir("/tmp/fig") as string[])

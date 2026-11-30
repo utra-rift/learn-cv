@@ -1,4 +1,4 @@
-import { RUN_SHEET } from "#/levels/run-sheet";
+import { RUN_SHEET, type RunSheetRow } from "#/levels/run-sheet";
 import { inline } from "#/lib/rich-text";
 import { cn } from "#/lib/utils";
 
@@ -13,11 +13,39 @@ export function NotesList({ notes }: { notes: string[] }) {
 	);
 }
 
-/** The hour, with the current level's row picked out. */
+/**
+ * The hour, with the current level's row picked out. With no level, every
+ * lesson, each under its own heading.
+ */
 export function RunSheet({ current }: { current?: number }) {
+	const lesson = RUN_SHEET.find((row) => row.level === current)?.lesson;
+	if (lesson === undefined) {
+		const lessons = [...new Set(RUN_SHEET.map((row) => row.lesson))];
+		return (
+			<div className="flex flex-col gap-4">
+				{lessons.map((n) => (
+					<section key={n} className="flex flex-col gap-2">
+						<h3 className="type-label text-[11px] text-ink-muted">
+							Lesson {n}
+						</h3>
+						<Rows rows={RUN_SHEET.filter((row) => row.lesson === n)} />
+					</section>
+				))}
+			</div>
+		);
+	}
+	return (
+		<Rows
+			rows={RUN_SHEET.filter((row) => row.lesson === lesson)}
+			current={current}
+		/>
+	);
+}
+
+function Rows({ rows, current }: { rows: RunSheetRow[]; current?: number }) {
 	return (
 		<ol className="flex flex-col gap-2">
-			{RUN_SHEET.map((row) => (
+			{rows.map((row) => (
 				<li
 					key={row.time}
 					aria-current={

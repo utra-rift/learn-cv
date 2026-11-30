@@ -5,7 +5,7 @@ import { LevelRail } from "#/components/play/LevelRail";
 import { PlayScreen } from "#/components/play/PlayScreen";
 import { SiteHeader } from "#/components/site/SiteHeader";
 import { Button } from "#/components/ui/button";
-import { getLevel, LEVELS, type Level } from "#/levels";
+import { getLevel, LEVELS, type Level, startsLesson } from "#/levels";
 import { storage, useStored } from "#/lib/storage";
 
 export const Route = createFileRoute("/level/$levelId")({
@@ -55,7 +55,7 @@ function LevelPage() {
 	const isUnlocked = useCallback(
 		(l: Level) =>
 			instructor ||
-			l.number === 1 ||
+			startsLesson(l) ||
 			Boolean(progress[l.number - 1]) ||
 			skipped.includes(l.number),
 		[instructor, progress, skipped],

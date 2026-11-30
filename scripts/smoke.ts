@@ -12,7 +12,7 @@ import { existsSync, readdirSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { chromium, type Page } from "playwright-core";
-import { getLevel, LEVELS, type Level } from "../src/levels";
+import { getLevel, isChecked, LEVELS, type Level } from "../src/levels";
 
 const byId = (id: string) => getLevel(id) as Level;
 const SEE_IT = byId("3-see-it");
@@ -171,7 +171,7 @@ await step(
 	},
 );
 
-for (const level of LEVELS.filter((l) => l.clips.length)) {
+for (const level of LEVELS.filter(isChecked)) {
 	await step(`level ${level.number} answer passes Check`, async () => {
 		await setCode(page, String(level.number), level.solution);
 		await open(page, `${base}/level/${level.id}?instructor=1`);

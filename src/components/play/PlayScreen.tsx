@@ -19,6 +19,7 @@ import {
 	friendlySyntax,
 	type Grade,
 	grade as gradeRuns,
+	gradeTests,
 } from "#/coach/grade";
 import {
 	AlertDialog,
@@ -40,7 +41,7 @@ import {
 	TooltipProvider,
 	TooltipTrigger,
 } from "#/components/ui/tooltip";
-import type { Level } from "#/levels";
+import { isChecked, type Level } from "#/levels";
 import { readSharedCode, shareUrl } from "#/lib/share";
 import { storage, useStored } from "#/lib/storage";
 import type { LogLine } from "#/runtimes/cv/client";
@@ -97,7 +98,9 @@ export function PlayScreen({
 }: PlayScreenProps) {
 	const runtime = useRuntime();
 	const projector = useStored(storage.isProjector, false);
-	const checkable = Boolean(level?.clips.length);
+	const checkable = Boolean(level && isChecked(level));
+	// Lesson 2 has no camera: Check tests the script's functions.
+	const tested = Boolean(level?.tests);
 
 	// The code. A share link carries it in the hash; read that once.
 	const shared = useRef<string | null | undefined>(undefined);
@@ -223,12 +226,21 @@ export function PlayScreen({
 				return;
 			}
 
-			const runs = await runtime.check(code, level.clips, level.watch);
-			const g = gradeRuns(level, code, null, runs, (clip) => {
-				const labels = runtime.clipLabels.get(clip);
-				if (!labels) throw new Error(`No labels for ${clip}`);
-				return labels;
-			});
+			let g: Grade;
+			let runs: ScriptRun[];
+			if (level.tests) {
+				const result = await runtime.test(code, level.tests.python);
+				g = gradeTests(level, code, result);
+				runs = [result];
+			} else {
+				const clipRuns = await runtime.check(code, level.clips, level.watch);
+				g = gradeRuns(level, code, null, clipRuns, (clip) => {
+					const labels = runtime.clipLabels.get(clip);
+					if (!labels) throw new Error(`No labels for ${clip}`);
+					return labels;
+				});
+				runs = clipRuns;
+			}
 			const crashed = runs.find((r) => r.error);
 			if (crashed?.error)
 				append({ text: crashed.error.text.trim(), kind: "error" });
@@ -448,14 +460,20 @@ export function PlayScreen({
 									>
 										<ToggleGroupItem
 											value="live"
-											aria-label="Live: your camera"
+											aria-label={
+												tested ? "Try: run it yourself" : "Live: your camera"
+											}
 										>
-											<Video />
-											Live
+											{tested ? <Play /> : <Video />}
+											{tested ? "Try" : "Live"}
 										</ToggleGroupItem>
 										<ToggleGroupItem
 											value="check"
-											aria-label="Check: grade on recorded clips"
+											aria-label={
+												tested
+													? "Check: test your functions"
+													: "Check: grade on recorded clips"
+											}
 										>
 											<ClipboardCheck />
 											Check
@@ -526,13 +544,17 @@ export function PlayScreen({
 									? "Checking"
 									: runtime.runState === "stopping"
 										? "Stopping"
-										: "Running live"
+										: tested
+											? "Running"
+											: "Running live"
 						}
 						runningText={
 							runtime.runState === "live"
 								? "Press Stop, or q with the mouse over a window, to end it."
 								: runtime.runState === "check"
-									? `Running your script on ${level?.clips.length ?? 0} recorded clips.`
+									? level?.tests
+										? `Testing your code on ${level.tests.what}.`
+										: `Running your script on ${level?.clips.length ?? 0} recorded clips.`
 									: undefined
 						}
 						idleText={liveNote ?? undefined}

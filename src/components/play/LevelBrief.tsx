@@ -14,7 +14,7 @@ import {
 } from "#/components/ui/alert-dialog";
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
-import type { Level } from "#/levels";
+import { isChecked, type Level } from "#/levels";
 import type { StepImage } from "#/levels/types";
 import { inline, RichText } from "#/lib/rich-text";
 import { cn } from "#/lib/utils";
@@ -40,7 +40,7 @@ export function LevelBrief({
 	onUseAnswer,
 	instructor,
 }: LevelBriefProps) {
-	const checked = level.clips.length > 0;
+	const checked = isChecked(level);
 	return (
 		<section
 			aria-labelledby="level-title"

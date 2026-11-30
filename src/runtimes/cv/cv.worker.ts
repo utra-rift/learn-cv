@@ -251,6 +251,11 @@ export interface LiveRequest {
 	trackbars: Record<string, number>;
 }
 
+export interface TestRequest {
+	source: string;
+	tests: string;
+}
+
 export interface CheckRequest {
 	source: string;
 	clips: string[];
@@ -277,6 +282,13 @@ serve({
 		remembered = request.trackbars;
 		post({ type: "clip", name: null });
 		return harness.runLive(request.source);
+	},
+	async test(request: TestRequest): Promise<ScriptRun> {
+		booting ??= boot();
+		const harness = await booting;
+		reset("check");
+		post({ type: "clip", name: null });
+		return harness.runTest(request.source, request.tests);
 	},
 	async check(request: CheckRequest): Promise<ClipRun[]> {
 		booting ??= boot();

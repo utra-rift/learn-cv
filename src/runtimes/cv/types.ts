@@ -100,6 +100,8 @@ export interface ScriptRun {
 	}[];
 	/** Windows imshow drew in. */
 	shown: string[];
+	/** What a lesson 2 level's tests found (their RESULTS), or null. */
+	tests: unknown;
 }
 
 export interface ClipRun extends ScriptRun {

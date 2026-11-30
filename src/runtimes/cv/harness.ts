@@ -1,4 +1,5 @@
 import type { PyodideAPI } from "pyodide";
+import { FIELD_PY } from "./field";
 import { SHIM_PY } from "./shim";
 import type {
 	ClipLabels,
@@ -22,6 +23,8 @@ export interface CvHarness {
 		clip: string,
 		watch: Record<string, WatchKind>,
 	): ClipRun;
+	/** Runs a script up to its first waitKey, then `tests` (Python) on its functions. */
+	runTest(source: string, tests: string): ScriptRun;
 }
 
 /** Clip names a script opens by name, like VideoCapture("ball.mp4"). */
@@ -49,6 +52,7 @@ export function createCvHarness(
 	py.registerJsModule("_cvbridge", bridge as unknown as object);
 	py.FS.mkdirTree("/clips");
 	py.FS.writeFile("/home/pyodide/_learncv.py", SHIM_PY);
+	py.FS.writeFile("/home/pyodide/field.py", FIELD_PY);
 	py.setStdout({ batched: (text: string) => onOutput(text, "stdout") });
 	py.setStderr({ batched: (text: string) => onOutput(text, "stderr") });
 	py.runPython("import _learncv");
@@ -63,6 +67,7 @@ export function createCvHarness(
 		mode: "live" | "check",
 		clip: string | null,
 		watch: Record<string, WatchKind>,
+		tests: string | null = null,
 	): ScriptRun => {
 		const pyWatch = py.toPy(watch);
 		try {
@@ -70,6 +75,7 @@ export function createCvHarness(
 				mode,
 				clip,
 				watch: pyWatch,
+				tests,
 			}) as string;
 			return JSON.parse(json) as ScriptRun;
 		} catch (error) {
@@ -119,6 +125,11 @@ export function createCvHarness(
 		runCheck(source, clip, watch) {
 			return { clip, ...call(source, "check", clip, watch) };
 		},
+		runTest(source, tests) {
+			// field.py may have been imported by an earlier run; start it fresh.
+			py.runPython("import sys; sys.modules.pop('field', None)");
+			return call(source, "check", null, {}, tests);
+		},
 	};
 }
 
@@ -132,6 +143,7 @@ export function emptyRun(status: ScriptRun["status"]): ScriptRun {
 		inRange: [],
 		trackbars: [],
 		shown: [],
+		tests: null,
 	};
 }
 

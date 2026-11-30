@@ -4,8 +4,8 @@
 //   bun test
 
 import { beforeAll, describe, expect, test } from "bun:test";
-import { type Grade, grade } from "#/coach/grade";
-import { CHECKED_LEVELS, LEVELS, type Level } from "#/levels";
+import { type Grade, grade, gradeTests } from "#/coach/grade";
+import { CHECKED_LEVELS, LEVELS, type Level, TESTED_LEVELS } from "#/levels";
 import type { CvHarness } from "#/runtimes/cv/harness";
 import { bootHarness } from "./boot";
 
@@ -18,13 +18,21 @@ beforeAll(async () => {
 
 function check(level: Level, source: string): Grade {
 	const syntax = harness.checkSyntax(source);
+	if (level.tests) {
+		if (syntax) return grade(level, source, syntax, [], () => ({}) as never);
+		return gradeTests(
+			level,
+			source,
+			harness.runTest(source, level.tests.python),
+		);
+	}
 	const runs = syntax
 		? []
 		: level.clips.map((clip) => harness.runCheck(source, clip, level.watch));
 	return grade(level, source, syntax, runs, (clip) => harness.labels(clip));
 }
 
-for (const level of CHECKED_LEVELS) {
+for (const level of [...CHECKED_LEVELS, ...TESTED_LEVELS]) {
 	describe(level.id, () => {
 		test("the solution passes every clip", () => {
 			const g = check(level, level.solution);

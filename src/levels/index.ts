@@ -4,6 +4,7 @@ import type {
 	GrayRecord,
 	PickedRecord,
 } from "#/runtimes/cv/types";
+import { AIM_LEVELS } from "./aim";
 import {
 	dist,
 	firstBad,
@@ -1751,9 +1752,38 @@ export const LEVELS: Level[] = [
 		solution: ARMOR,
 		wrongAnswers: [],
 	},
+	...AIM_LEVELS,
 ];
 
+/** Levels Check grades on recorded clips (lesson 1). */
 export const CHECKED_LEVELS = LEVELS.filter((level) => level.clips.length > 0);
+
+/** Levels Check grades by testing functions (lesson 2). */
+export const TESTED_LEVELS = LEVELS.filter((level) => level.tests);
+
+/** Check grades it; the closing demo of lesson 1 isn't. */
+export function isChecked(level: Level): boolean {
+	return level.clips.length > 0 || Boolean(level.tests);
+}
+
+/** Each lesson's first level is open from the start. */
+export function startsLesson(level: Level): boolean {
+	const index = LEVELS.indexOf(level);
+	return index <= 0 || (LEVELS[index - 1].lesson ?? 1) !== (level.lesson ?? 1);
+}
+
+export const LESSONS: Record<number, { title: string; blurb: string }> = {
+	1: {
+		title: "Find it",
+		blurb:
+			"The camera, colour masks, contours, a Kalman filter and a finger counter.",
+	},
+	2: {
+		title: "Aim it",
+		blurb:
+			"Euler's method, speed and angles, and shooting on the move. No camera needed.",
+	},
+};
 
 export function getLevel(id: string): Level | undefined {
 	return LEVELS.find((level) => level.id === id);

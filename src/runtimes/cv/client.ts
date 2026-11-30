@@ -4,7 +4,7 @@
 import { storage } from "#/lib/storage";
 import { type WorkerEvent, WorkerRpc } from "../rpc";
 import { CameraFeed } from "./camera";
-import type { CheckRequest, LiveRequest } from "./cv.worker";
+import type { CheckRequest, LiveRequest, TestRequest } from "./cv.worker";
 import { CTRL, type CvEvent, createShared, type SharedBuffers } from "./shared";
 import type {
 	ClipLabels,
@@ -404,6 +404,24 @@ class CvRuntime {
 		}
 	}
 
+	/** Runs a script with no camera, then tests its functions (lesson 2). */
+	async test(source: string, tests: string): Promise<ScriptRun> {
+		await this.ready();
+		this.begin("check");
+		const budget = setTimeout(() => this.stop("timeout"), CHECK_BUDGET_MS);
+		try {
+			const request: TestRequest = { source, tests };
+			const run = await this.settle(this.rpc.call<ScriptRun>("test", request));
+			return run.status === "stopped" && this.timedOut
+				? { ...run, status: "timeout" }
+				: run;
+		} finally {
+			clearTimeout(budget);
+			this.timedOut = false;
+			this.end();
+		}
+	}
+
 	private timedOut = false;
 	private settleStopped?: (run: ScriptRun) => void;
 
@@ -443,6 +461,7 @@ class CvRuntime {
 				inRange: [],
 				trackbars: [],
 				shown: [],
+				tests: null,
 			});
 			this.rpc.restart();
 			this.starting = undefined;

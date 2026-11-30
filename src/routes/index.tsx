@@ -14,7 +14,7 @@ import { SiteHeader } from "#/components/site/SiteHeader";
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
 import { Progress } from "#/components/ui/progress";
-import { LEVELS } from "#/levels";
+import { isChecked, LESSONS, LEVELS } from "#/levels";
 import { inline } from "#/lib/rich-text";
 import { storage, useStored } from "#/lib/storage";
 import { cn } from "#/lib/utils";
@@ -33,6 +33,8 @@ function Home() {
 	const downloaded = useStored(storage.isDownloaded, false);
 	const next = LEVELS.find((level) => !progress[level.number]) ?? LEVELS[0];
 	const started = Object.keys(progress).length > 0;
+	const lessons = [...new Set(LEVELS.map((level) => level.lesson ?? 1))];
+	const aim = LEVELS.find((level) => level.lesson === 2);
 
 	return (
 		<div className="flex min-h-screen flex-col">
@@ -51,7 +53,9 @@ function Home() {
 						numbers inside it. Then a colour mask, a contour fit, a Kalman
 						filter that keeps tracking while it's hidden, and a finger counter.
 						You write ordinary OpenCV in Python, the same code that runs on a
-						laptop or on the robot.
+						laptop or on the robot. Lesson 2 turns the target into a shot:
+						simulate the ball, solve for the turret's angles and flywheel speed,
+						and hit it while driving.
 					</p>
 					<div className="flex flex-wrap items-center gap-3">
 						<Button asChild variant="accent" size="lg">
@@ -60,6 +64,13 @@ function Home() {
 								<ArrowRight />
 							</Link>
 						</Button>
+						{aim && (!started || next.lesson !== 2) && (
+							<Button asChild variant="outline" size="lg">
+								<Link to="/level/$levelId" params={{ levelId: aim.id }}>
+									Lesson 2: {LESSONS[2].title}
+								</Link>
+							</Button>
+						)}
 						<Button asChild variant="outline" size="lg">
 							<Link to="/playground">Playground</Link>
 						</Button>
@@ -84,43 +95,58 @@ function Home() {
 					</div>
 				</section>
 
-				<section aria-labelledby="levels" className="flex flex-col gap-4">
-					<h2 id="levels" className="type-label text-ink-muted">
-						Levels
-					</h2>
-					<ol className="grid gap-px overflow-hidden rounded-md border border-line bg-line sm:grid-cols-2 lg:grid-cols-3">
-						{LEVELS.map((level) => (
-							<li key={level.id} className="bg-surface-raised">
-								<Link
-									to="/level/$levelId"
-									params={{ levelId: level.id }}
-									className="flex h-full flex-col gap-1 px-4 py-3 transition-colors hover:bg-surface"
-								>
-									<span className="flex items-baseline gap-3">
-										<span className="type-data text-ink-muted">
-											{String(level.number).padStart(2, "0")}
-										</span>
-										<span className="type-label text-ink">{level.title}</span>
-										<span className="ml-auto type-data text-[12px] text-ink-muted">
-											{progress[level.number] ? (
-												<span className="type-label text-[11px] text-cyan-text">
-													Done
+				{lessons.map((lesson) => (
+					<section
+						key={lesson}
+						aria-labelledby={`lesson-${lesson}`}
+						className="flex flex-col gap-4"
+					>
+						<div className="flex flex-col gap-1">
+							<h2 id={`lesson-${lesson}`} className="type-label text-ink-muted">
+								Lesson {lesson} · {LESSONS[lesson]?.title}
+							</h2>
+							<p className="type-body-sm text-ink-muted">
+								{LESSONS[lesson]?.blurb}
+							</p>
+						</div>
+						<ol className="grid gap-px overflow-hidden rounded-md border border-line bg-line sm:grid-cols-2 lg:grid-cols-3">
+							{LEVELS.filter((level) => (level.lesson ?? 1) === lesson).map(
+								(level) => (
+									<li key={level.id} className="bg-surface-raised">
+										<Link
+											to="/level/$levelId"
+											params={{ levelId: level.id }}
+											className="flex h-full flex-col gap-1 px-4 py-3 transition-colors hover:bg-surface"
+										>
+											<span className="flex items-baseline gap-3">
+												<span className="type-data text-ink-muted">
+													{String(level.number).padStart(2, "0")}
 												</span>
-											) : level.clips.length ? (
-												`${level.minutes} min`
-											) : (
-												"demo"
-											)}
-										</span>
-									</span>
-									<span className="type-body-sm text-ink-muted">
-										{inline(level.goal.split(". ")[0].replace(/\.$/, ""))}.
-									</span>
-								</Link>
-							</li>
-						))}
-					</ol>
-				</section>
+												<span className="type-label text-ink">
+													{level.title}
+												</span>
+												<span className="ml-auto type-data text-[12px] text-ink-muted">
+													{progress[level.number] ? (
+														<span className="type-label text-[11px] text-cyan-text">
+															Done
+														</span>
+													) : isChecked(level) ? (
+														`${level.minutes} min`
+													) : (
+														"demo"
+													)}
+												</span>
+											</span>
+											<span className="type-body-sm text-ink-muted">
+												{inline(level.goal.split(". ")[0].replace(/\.$/, ""))}.
+											</span>
+										</Link>
+									</li>
+								),
+							)}
+						</ol>
+					</section>
+				))}
 
 				{instructor && (
 					<PresenterNotes title="Presenter run sheet" className="gap-4 p-5">

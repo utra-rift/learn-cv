@@ -1,4 +1,9 @@
-import type { ClipLabels, ClipRun, WatchKind } from "#/runtimes/cv/types";
+import type {
+	ClipLabels,
+	ClipRun,
+	ScriptRun,
+	WatchKind,
+} from "#/runtimes/cv/types";
 
 export interface WrongAnswer {
 	name: string;
@@ -36,9 +41,24 @@ export interface Step {
 	images?: StepImage[];
 }
 
+/**
+ * How a level with no camera is checked (lesson 2): the script runs up to its
+ * first waitKey, then `python` calls its functions on a few scenarios.
+ */
+export interface LevelTests {
+	/** Python run in the script's namespace. It leaves its findings in RESULTS. */
+	python: string;
+	/** What's being tried, for "Testing your code on 4 throws". */
+	what: string;
+	/** Grades the findings: one result per scenario. */
+	measure(run: ScriptRun, source: string): ClipResult[];
+}
+
 export interface Level {
 	id: string;
 	number: number;
+	/** 1 finds things with the camera; 2 aims at them. Each lesson's first level is open from the start. */
+	lesson?: number;
 	/** One to three words. Rendered in capitals. */
 	title: string;
 	minutes: number;
@@ -60,8 +80,10 @@ export interface Level {
 	hints: [string, string];
 	/** The takeaway, shown when the level passes. */
 	why: string;
-	/** Clips Check runs the script on. Empty for the unchecked demo. */
+	/** Clips Check runs the script on. Empty for the unchecked demo and for lesson 2. */
 	clips: string[];
+	/** Lesson 2's checks, which test functions instead of playing clips. */
+	tests?: LevelTests;
 	/** Top-level variables the checker snapshots every frame. */
 	watch: Record<string, WatchKind>;
 	starter: string;

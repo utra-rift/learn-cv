@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { Check, Lock } from "lucide-react";
 import { useEffect, useRef } from "react";
-import type { Level } from "#/levels";
+import { isChecked, LESSONS, type Level, startsLesson } from "#/levels";
 import { cn } from "#/lib/utils";
 
 interface LevelRailProps {
@@ -36,8 +36,13 @@ export function LevelRail({
 					const active = level.id === currentId;
 					// The navy pill is for the open level; a locked one only gets an outline.
 					const filled = active && unlocked;
-					// The closing demo isn't graded; set it apart.
-					const section = level.clips.length === 0 && i > 0 ? "Demo" : null;
+					// A new lesson, or lesson 1's closing demo (not graded), gets a label.
+					const section =
+						i > 0 && startsLesson(level)
+							? `Lesson ${level.lesson} · ${LESSONS[level.lesson ?? 1]?.title ?? ""}`
+							: !isChecked(level) && i > 0
+								? "Demo"
+								: null;
 					const body = (
 						<>
 							<span

@@ -315,6 +315,9 @@ def waitKey(delay=0):
     B.flush()
     _run_callbacks()
     if S.mode == "check":
+        if S.clip is None:
+            # Testing functions (lesson 2): the demo loop stops at its first wait.
+            raise _ClipEnded()
         _end_frame(True)
         key = (S.clip or {}).get("keys", {}).get(str(S.frame))
         return ord(key) if key else -1
@@ -556,8 +559,24 @@ def _describe(e):
             msg = m.group(3).strip()
     return {"type": type(e).__name__, "message": msg, "line": line, "code": code, "text": text}
 
-def run(src, mode="live", clip=None, watch=None):
-    """Runs a student's script. Returns a JSON summary."""
+def _json_safe(x):
+    """NaN and infinity aren't JSON; a diverging student loop can make them."""
+    if isinstance(x, float):
+        return x if math.isfinite(x) else None
+    if isinstance(x, dict):
+        return {str(k): _json_safe(v) for k, v in x.items()}
+    if isinstance(x, (list, tuple)):
+        return [_json_safe(v) for v in x]
+    if isinstance(x, (np.floating, np.integer, np.bool_)):
+        return _json_safe(x.item())
+    return x
+
+def run(src, mode="live", clip=None, watch=None, tests=None):
+    """Runs a student's script. Returns a JSON summary.
+
+    With tests (lesson 2), Check runs the script up to its first waitKey, then
+    runs the tests in the same namespace; they leave their findings in RESULTS.
+    """
     install()
     S.__init__()
     S.mode = mode
@@ -569,19 +588,29 @@ def run(src, mode="live", clip=None, watch=None):
     S.ns = ns
     status, error = "ok", None
     started = time.monotonic()
+    results = None
     try:
-        exec(compile(src, FILE, "exec"), ns)
-    except _ClipEnded:
-        pass
-    except SystemExit:
-        pass
-    except KeyboardInterrupt:
-        status = "stopped"
-    except BaseException as e:
-        if S.mode == "check" and S.ended:
-            pass  # it crashed after the clip ran out (say, no "if not ok: break")
-        else:
-            status, error = "error", _describe(e)
+        try:
+            exec(compile(src, FILE, "exec"), ns)
+        except _ClipEnded:
+            pass
+        except SystemExit:
+            pass
+        except KeyboardInterrupt:
+            status = "stopped"
+        except BaseException as e:
+            if S.mode == "check" and S.ended:
+                pass  # it crashed after the clip ran out (say, no "if not ok: break")
+            else:
+                status, error = "error", _describe(e)
+        if tests and status == "ok":
+            try:
+                exec(compile(tests, "check.py", "exec"), ns)
+                results = _json_safe(ns.get("RESULTS"))
+            except KeyboardInterrupt:
+                status = "stopped"
+            except BaseException as e:
+                status, error = "error", _describe(e)
     finally:
         try:
             _end_frame(False)
@@ -602,6 +631,7 @@ def run(src, mode="live", clip=None, watch=None):
         "inRange": S.inrange,
         "trackbars": S.tb_log,
         "shown": sorted(S.shown),
+        "tests": results,
     }
     S.ns = None
     ns.clear()
