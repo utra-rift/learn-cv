@@ -667,9 +667,9 @@ function measureHit(run: ScriptRun): ClipResult[] {
 		if (passed) return result;
 		const drop = r.drop as number;
 		if (r.noGravity)
-			result.coach = `It aims straight at the target, and in ${T} s gravity pulls the ball ${cm(drop)} under it. Where is the ball after T seconds, with gravity? Set that equal to the target and solve for v.`;
+			result.coach = `It aims straight at the target, and in ${T} s gravity pulls the ball ${cm(drop)} under it. Aim one drop, \`0.5 * G * T**2\`, above the target instead.`;
 		else if (Math.abs((r.low as number) - 2 * drop) < 0.02)
-			result.coach = `It misses ${cm(2 * drop)} low: twice the drop. The gravity term has the wrong sign. When you move it to the other side of the equation, its sign flips.`;
+			result.coach = `It misses ${cm(2 * drop)} low: twice the drop. The drop has the wrong sign, so you aimed below the target. \`G\` points down: to go up, subtract it.`;
 		else if (r.noStart)
 			result.coach =
 				"It works from the origin, but the ball starts at `start`. The distance it has to cover is target − start.";
@@ -980,8 +980,19 @@ export const AIM_LEVELS: Level[] = [
 				body: "The shot aims straight at the target, and gravity pulls it under. Drag the flight time: the longer it flies, the further it drops.",
 			},
 			{
+				title: "The drop",
+				body: "In T seconds, gravity alone pulls the ball down by ½·g·T², whatever else it's doing. In Python that's a vector, `0.5 * G * T**2`, and it points down because `G` does. At T = 0.8 s it's about 3 m: that's how far under the target the starter's shot lands. So don't aim at the target: aim one drop **above** it.",
+				images: [
+					{
+						src: "/figures/aim-drop.jpg",
+						alt: "From the side: a shot aimed straight at the target lands one drop below it. A shot aimed one drop above the target falls onto it.",
+						caption: "aim one drop above the target",
+					},
+				],
+			},
+			{
 				title: "Solve for v",
-				body: "With no air, after T seconds the ball is at start + v·T + ½·G·T² (your simulator approximates exactly this). You want that to equal the target. Solve the equation for v and write it under STEP 2.",
+				body: "The starter's `(target - start) / T` is the velocity that gets to a point in T seconds with no gravity. Change the point it aims at to the one above the target. Careful with the sign: `G` points down, so going up means subtracting it. Write it under STEP 2; the target turns green for any flight time.",
 			},
 			{
 				title: "Pick the time",
@@ -999,7 +1010,7 @@ export const AIM_LEVELS: Level[] = [
 			"On a robot: T from a lookup table against distance, tuned on the field. Further targets get longer flights.",
 		],
 		hints: [
-			"Start from start + v·T + ½·G·T² = target. Move everything that isn't v·T to the right-hand side, then divide by T. In NumPy, `G * T**2` works on the whole vector.",
+			"The point above the target is `target - 0.5 * G * T**2` (minus, because `G` points down). Aim at it the way the starter aims at the target: subtract `start`, divide by `T`. The maths: start + v·T + ½·G·T² = target, solved for v.",
 			"```\nreturn (target - start - 0.5 * G * T**2) / T\n```",
 		],
 		why: "Choose the flight time, and hitting a point is one equation: v = (target − start − ½·G·T²) / T. Speed, yaw and pitch come straight off that vector.",

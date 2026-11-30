@@ -507,6 +507,33 @@ def aim():
     label(img, "seen from above", (8, 42), CYAN, 0.38)
     save("aim-pitch.jpg", img)
 
+    # Hit it: aiming straight at the target falls short by the drop, so aim that much higher.
+    img = np.full((H, W, 3), NAVY, np.uint8)
+    label(img, "SIDE", (270, 18), MUTED, 0.38)
+    S, Tg, D = (22, 206), (214, 118), 62
+    def arc(aim, n=40):
+        return [(S[0] + (aim[0] - S[0]) * k / n, S[1] + (aim[1] - S[1]) * k / n + D * (k / n) ** 2) for k in range(n + 1)]
+    low = arc(Tg)
+    aim_pt = (Tg[0], Tg[1] - D)
+    good = arc(aim_pt)
+    dashed(img, S, Tg, MUTED)
+    dashed(img, S, aim_pt, CYAN)
+    cv2.polylines(img, [np.array(low, np.int32).reshape(-1, 1, 2)], False, RED, 2, cv2.LINE_AA)
+    cv2.polylines(img, [np.array(good, np.int32).reshape(-1, 1, 2)], False, CYAN, 2, cv2.LINE_AA)
+    cv2.line(img, (Tg[0], Tg[1] - 10), (Tg[0], Tg[1] + 10), (120, 220, 90), 4)
+    cv2.circle(img, (int(low[-1][0]), int(low[-1][1])), 4, RED, -1, cv2.LINE_AA)
+    cv2.circle(img, aim_pt, 4, CYAN, 1, cv2.LINE_AA)
+    arrow(img, (Tg[0] + 14, Tg[1]), (Tg[0] + 14, Tg[1] + D), VIOLET)
+    arrow(img, (Tg[0] + 14, Tg[1]), (Tg[0] + 14, Tg[1] - D), VIOLET)
+    label(img, "target", (Tg[0] + 22, Tg[1] + 5), (120, 220, 90), 0.4)
+    label(img, "drop", (Tg[0] + 22, Tg[1] + 40), VIOLET, 0.4)
+    label(img, "drop", (Tg[0] + 22, Tg[1] - 30), VIOLET, 0.4)
+    label(img, "aim here", (Tg[0] - 34, Tg[1] - D - 10), CYAN, 0.4)
+    label(img, "straight at it:", (118, 222), RED, 0.38)
+    label(img, "lands a drop low", (118, 236), RED, 0.38)
+    label(img, "drop in T seconds = 0.5 * G * T**2", (8, 22), VIOLET, 0.38)
+    save("aim-drop.jpg", img)
+
     # Velocities add tip to tail: robot + shooter = ball.
     img = np.full((H, W, 3), NAVY, np.uint8)
     label(img, "ABOVE", (262, 16), MUTED, 0.38)
