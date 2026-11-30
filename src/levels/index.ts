@@ -1781,7 +1781,7 @@ export const LESSONS: Record<number, { title: string; blurb: string }> = {
 	2: {
 		title: "Aim it",
 		blurb:
-			"Euler's method, speed and angles, and shooting on the move. No camera needed.",
+			"30 minutes: Euler's method, speed and angles, and shooting on the move. No camera needed.",
 	},
 };
 

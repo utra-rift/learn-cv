@@ -131,16 +131,17 @@ def velocity_from(speed, yaw, pitch):
 
     yaw turns left from straight ahead; pitch tilts up from flat.
     """
-    # STEP 2: split the speed into up and flat, then the flat part into x and y
-    return np.array([0.0, 0.0, 0.0])
+    yaw, pitch = np.radians(yaw), np.radians(pitch)
+    flat = speed * np.cos(pitch)
+    return np.array([flat * np.cos(yaw), flat * np.sin(yaw), speed * np.sin(pitch)])
 
 
 def aim_from(v):
     """The other way round: the speed (m/s), yaw and pitch (degrees) of a velocity."""
     vx, vy, vz = v
-    # STEP 3: speed is how long the velocity arrow is
+    # STEP 2: speed is how long the velocity arrow is
     speed = 0.0
-    # STEP 4: the angles
+    # STEP 3: the angles
     yaw = 0.0
     pitch = 0.0
     return speed, yaw, pitch
@@ -396,28 +397,12 @@ for _name, _p0, _v0, _T, _dt in [
 `;
 
 const ANGLES_TESTS = py`
-_NEEDS = ["velocity_from", "aim_from"]
+_NEEDS = ["aim_from"]
 ${TEST_HEADER}
 def _aim(v):
     vx, vy, vz = v
     return [_m.sqrt(vx * vx + vy * vy + vz * vz), _m.degrees(_m.atan2(vy, vx)),
             _m.degrees(_m.atan2(vz, _m.hypot(vx, vy)))]
-
-for _s, _y, _p in [(8, 0, 30), (10, 20, 45), (12, -30, 10)] if not _missing else []:
-    _want = _vel(_s, _y, _p)
-    _got = _vec(velocity_from(_s, _y, _p))
-    _r = {"fn": "velocity_from", "args": [_s, _y, _p], "want": _want, "got": _got}
-    RESULTS.append(_r)
-    if _got is None:
-        continue
-    _r["ok"] = _close(_got, _want, 1e-3)
-    _ry, _rp = _y, _p
-    _f = _s * _m.cos(_rp)
-    _r["radians"] = _close(_got, [_f * _m.cos(_ry), _f * _m.sin(_ry), _s * _m.sin(_rp)], 1e-3)
-    _up = _s * _m.cos(_m.radians(_p))
-    _flat = _s * _m.sin(_m.radians(_p))
-    _r["pitchSwapped"] = _close(_got, [_flat * _m.cos(_m.radians(_y)), _flat * _m.sin(_m.radians(_y)), _up], 1e-3)
-    _r["length"] = _m.sqrt(sum(x * x for x in _got))
 
 for _v in [[6, 1, 4], [10, -4, -1], [-3, 2, 1]] if not _missing else []:
     _want = _aim(_v)
@@ -622,10 +607,7 @@ function measureEuler(run: ScriptRun): ClipResult[] {
 }
 
 function measureAngles(run: ScriptRun): ClipResult[] {
-	const list = findings(run, {
-		velocity_from: "speed, yaw, pitch",
-		aim_from: "v",
-	});
+	const list = findings(run, { aim_from: "v" });
 	if (isResult(list)) return list;
 	return list.map((r) => {
 		const fn = String(r.fn);
@@ -639,20 +621,7 @@ function measureAngles(run: ScriptRun): ClipResult[] {
 		if (passed) return result;
 		if (r.got === null) {
 			result.coach =
-				fn === "aim_from"
-					? "`aim_from` should return three numbers: `return speed, yaw, pitch`."
-					: "`velocity_from` should return three numbers [vx, vy, vz], like `np.array([vx, vy, vz])`.";
-			return result;
-		}
-		if (fn === "velocity_from") {
-			if (r.radians)
-				result.coach =
-					"`np.sin` and `np.cos` take radians, but yaw and pitch come in degrees. Convert them first with `np.radians`.";
-			else if (r.pitchSwapped)
-				result.coach =
-					"Pitch 0 is a flat shot: all of the speed goes flat and none goes up. So the flat part is speed × cos(pitch) and the up part speed × sin(pitch).";
-			else
-				result.coach = `\`${call}\` gives ${fmt(r.got)}; it should be ${fmt(r.want)}. Pitch splits the speed into up and flat; yaw splits the flat part into ahead (x) and left (y).`;
+				"`aim_from` should return three numbers: `return speed, yaw, pitch`.";
 			return result;
 		}
 		if (!r.speedOk)
@@ -808,7 +777,7 @@ export const AIM_LEVELS: Level[] = [
 		number: 8,
 		lesson: 2,
 		title: "Euler steps",
-		minutes: 11,
+		minutes: 6,
 		idea: "A ball in flight follows two rules. Its position changes by its **velocity**, and its velocity changes by gravity, an **acceleration**. Euler's method applies them in tiny steps of time: move a little, change the velocity a little, repeat. That's the whole simulator, and you'll test every shot with it today.",
 		goal: "Fill in `simulate` so it returns where the ball is every `dt` seconds for `T` seconds.",
 		steps: [
@@ -841,7 +810,7 @@ export const AIM_LEVELS: Level[] = [
 			},
 		],
 		presenter: [
-			"Open with the message on the board: shooting on the move is Euler's method for 3D projectile motion. Given the target and the robot's velocity, solve for flywheel speed, turret yaw and pitch. Today builds it in four steps: simulate, aim, solve, move.",
+			"Open with the message on the board: shooting on the move is Euler's method for 3D projectile motion. Given the target and the robot's velocity, solve for flywheel speed, turret yaw and pitch. Today builds it in four quick levels: simulate, read the dials, solve, move. It's a 30-minute session, so keep each level to its minutes and live-code the step if the room stalls.",
 			"Velocity vs speed, said once now and all lesson: velocity is a vector (which way and how fast), speed is one number (how fast). The robot has a velocity; the flywheel has a speed.",
 			"Draw Euler on the board: a curve, then straight segments that follow its direction for one dt each. Smaller dt hugs the curve. The error after a flight is about ½·g·dt·T, so 5 cm for a 1 s flight at dt = 0.01.",
 			"The common bug is `p += v * dt`: it changes the array in place, so the path is the same point many times over. Check says so.",
@@ -886,18 +855,14 @@ export const AIM_LEVELS: Level[] = [
 		number: 9,
 		lesson: 2,
 		title: "Speed and angles",
-		minutes: 11,
+		minutes: 7,
 		continues: true,
-		idea: "A turret doesn't set a velocity directly. It has three dials: the **flywheel** sets the speed, **yaw** turns the turret left and right, and **pitch** tilts the shooter up. Velocity is the arrow; speed is how long it is, and yaw and pitch are which way it points. You'll convert both ways.",
-		goal: "Write `velocity_from(speed, yaw, pitch)` and the reverse, `aim_from(v)`, then hit the target with the dials.",
+		idea: "A turret doesn't set a velocity directly. It has three dials: the **flywheel** sets the speed, **yaw** turns the turret left and right, and **pitch** tilts the shooter up. Velocity is the arrow; speed is how long it is, and yaw and pitch are which way it points. `velocity_from` turns the dials into an arrow; you'll write the way back.",
+		goal: "Write `aim_from(v)`: the speed, yaw and pitch of a velocity.",
 		steps: [
 			{
 				title: "Run it",
-				body: "Your `simulate` is in. Drag the dials: nothing flies, because `velocity_from` always gives zero velocity.",
-			},
-			{
-				title: "Dials to velocity",
-				body: "Pitch splits the speed into an **up** part, speed × sin(pitch), and a **flat** part, speed × cos(pitch). Yaw splits the flat part the same way into **ahead** (x) and **left** (y). Fill in `velocity_from` under STEP 2. `np.sin` and `np.cos` work in radians.",
+				body: "Your `simulate` is in. Drag the dials and the shot moves, but the readout says speed 0: `aim_from` can't read the arrow yet. Read `velocity_from`: pitch splits the speed into **up** and **flat**, and yaw splits the flat part into **ahead** (x) and **left** (y).",
 				images: [
 					{
 						src: "/figures/aim-angles.jpg",
@@ -908,36 +873,36 @@ export const AIM_LEVELS: Level[] = [
 			},
 			{
 				title: "Speed",
-				body: "Speed is the length of the velocity arrow: √(vx² + vy² + vz²), Pythagoras in 3D. Set `speed` under STEP 3. The readout should match the speed dial.",
+				body: "Speed is the length of the velocity arrow: √(vx² + vy² + vz²), Pythagoras in 3D. Set `speed` under STEP 2. The readout should match the speed dial.",
 			},
 			{
 				title: "Angles",
-				body: "Under STEP 4, go back from the arrow to the angles. Yaw is the angle of (vx, vy) seen from above; pitch is the angle of vz against the flat part. `np.arctan2(y, x)` gives the angle of a point in any direction, in radians.",
+				body: "Under STEP 3, go back from the arrow to the angles. Yaw is the angle of (vx, vy) seen from above; pitch is the angle of vz against the flat part. `np.arctan2(y, x)` gives the angle of a point in any direction, in radians.",
 			},
 			{
 				title: "Aim by hand",
-				body: "Hit the target with the dials. Then find a different speed that also hits. Hitting a point leaves one dial free, which is why the next level adds one more rule.",
+				body: "Hit the target with the dials, then find a different speed that also hits. Hitting a point leaves one dial free, which is why the next level adds one more rule.",
 			},
 			{
 				title: "Check it",
-				body: "Switch to **Check**: it tries both functions on three shots each, including one going backwards.",
+				body: "Switch to **Check**: it reads three velocities, including one going backwards.",
 			},
 		],
 		presenter: [
-			"Draw two right triangles: from the side (speed, flat, up; angle pitch) and from above (flat, x, y; angle yaw). That's the whole level.",
+			"Draw two right triangles: from the side (speed, flat, up; angle pitch) and from above (flat, x, y; angle yaw). Walk through `velocity_from` with them (it's given), then they write the way back.",
 			"Degrees vs radians trips most people. The dials are degrees because people read them; NumPy's trig is radians.",
 			"Why arctan2: arctan(vy / vx) gives the same answer for a ball going ahead-right and back-left. Check has a backwards shot to catch it.",
 			"Ask the room how many ways there are to hit the target. Infinitely many: a fast flat shot, a slow lob, everything in between. That's the free choice level 10 pins down with flight time.",
 		],
 		hints: [
-			"From the side: up = speed × sin(pitch), flat = speed × cos(pitch). From above: x = flat × cos(yaw), y = flat × sin(yaw). Convert the angles with `np.radians` first. Going back, `np.degrees` turns radians into degrees.",
+			'Speed is Pythagoras: square the three parts, add, square-root. For the angles, `np.arctan2(up, across)` gives the angle in radians and `np.degrees` turns it into degrees. For pitch, "across" is the flat part, √(vx² + vy²).',
 			"```\nspeed = np.sqrt(vx**2 + vy**2 + vz**2)\nyaw = np.degrees(np.arctan2(vy, vx))\npitch = np.degrees(np.arctan2(vz, np.sqrt(vx**2 + vy**2)))\n```",
 		],
 		why: "Velocity is a direction and a speed. The flywheel sets the speed and the turret sets the direction, and the trig turns one into the other.",
 		clips: [],
 		tests: {
 			python: ANGLES_TESTS,
-			what: "six conversions",
+			what: "six shots",
 			measure: measureAngles,
 		},
 		watch: {},
@@ -945,12 +910,15 @@ export const AIM_LEVELS: Level[] = [
 		solution: ANGLES_SOLUTION,
 		wrongAnswers: [
 			{
-				name: "degrees into np.cos",
+				name: "angles in radians",
 				code: ANGLES_SOLUTION.replace(
-					"    yaw, pitch = np.radians(yaw), np.radians(pitch)\n",
-					"",
+					"yaw = np.degrees(np.arctan2(vy, vx))",
+					"yaw = np.arctan2(vy, vx)",
+				).replace(
+					"pitch = np.degrees(np.arctan2(vz, np.sqrt(vx**2 + vy**2)))",
+					"pitch = np.arctan2(vz, np.sqrt(vx**2 + vy**2))",
 				),
-				expect: /radians/,
+				expect: /gives radians/,
 			},
 			{
 				name: "arctan instead of arctan2",
@@ -975,7 +943,7 @@ export const AIM_LEVELS: Level[] = [
 		number: 10,
 		lesson: 2,
 		title: "Hit it",
-		minutes: 11,
+		minutes: 6,
 		continues: true,
 		idea: "To hit a point you need one more rule: how long the ball flies. Pick a flight time **T** and the physics fixes the rest. In T seconds the ball has to cover the distance to the target while gravity pulls it down by ½·g·T². Solve for the velocity, and `aim_from` turns it into speed, yaw and pitch.",
 		goal: "Write `solve(start, target, T)`: the launch velocity that takes the ball from `start` to `target` in `T` seconds.",
@@ -999,7 +967,7 @@ export const AIM_LEVELS: Level[] = [
 		],
 		presenter: [
 			"Write the equation on the board and solve it together if the room is stuck: target = start + v·T + ½·G·T², so v = (target − start − ½·G·T²) / T. With G pointing down, that aims ½·g·T² high.",
-			"This is the closed form. The simulator agrees with it to a few centimetres: that's Euler's error at dt = 0.01.",
+			"Short on time? Do the algebra on the board with everyone, then let them type it. This is the closed form. The simulator agrees with it to a few centimetres: that's Euler's error at dt = 0.01.",
 			"Why pick T and not speed: with T the answer is one line. Fixing the flywheel speed instead gives a quadratic with two answers (flat and lob); good to mention, not to do.",
 			"On a robot: T from a lookup table against distance, tuned on the field. Further targets get longer flights.",
 		],
@@ -1037,7 +1005,7 @@ export const AIM_LEVELS: Level[] = [
 		number: 11,
 		lesson: 2,
 		title: "On the move",
-		minutes: 12,
+		minutes: 7,
 		continues: true,
 		idea: "When the robot drives, the ball leaves the shooter with the robot's velocity added on: ball = shooter + robot. So find the velocity the ball needs over the ground (last level), then work out what the shooter must add to the robot's. Its length is the flywheel speed and its direction is the yaw and pitch.",
 		goal: "Write `shoot_on_the_move(start, target, robot_v, T)`, returning the flywheel speed, yaw and pitch that hit the target from a moving robot.",
@@ -1108,7 +1076,7 @@ export const AIM_LEVELS: Level[] = [
 		title: "Air drag",
 		minutes: 10,
 		continues: true,
-		idea: "Real balls slow down. Drag pushes against the velocity, harder the faster the ball goes: a = G − K·|v|·v. There's no neat formula any more, but your Euler simulator doesn't mind: it's one more term. To aim, do what you'd do by eye: shoot, see where it misses, adjust, repeat.",
+		idea: "Extra, for fast finishers or after the session. Real balls slow down. Drag pushes against the velocity, harder the faster the ball goes: a = G − K·|v|·v. There's no neat formula any more, but your Euler simulator doesn't mind: it's one more term. To aim, do what you'd do by eye: shoot, see where it misses, adjust, repeat.",
 		goal: "Add drag to `simulate_drag`, then make `solve_drag` correct its aim until the shot hits with drag.",
 		steps: [
 			{
@@ -1129,7 +1097,7 @@ export const AIM_LEVELS: Level[] = [
 			},
 		],
 		presenter: [
-			"Only if there's time. The point: with drag there's no closed form, but Euler doesn't care, and 'simulate, measure the miss, correct' works for any physics you can simulate.",
+			"Not part of the 30 minutes: point fast finishers here, or set it as homework. The point: with drag there's no closed form, but Euler doesn't care, and 'simulate, measure the miss, correct' works for any physics you can simulate.",
 			"Why m / T: changing v by Δv moves where the ball is at time T by about Δv·T. To cancel a miss m, change v by −m / T. Drag makes the real effect a bit smaller, so it takes a few rounds.",
 			"Real numbers: a 9.5 in foam ball has K ≈ 0.05 per metre; a 17 mm plastic ball about 0.02. Teams measure it by firing and fitting.",
 			"For moving shots with drag, the drag acts on the ball's velocity over the ground, so solve_drag for the ground velocity, then subtract the robot's velocity as in level 11.",
