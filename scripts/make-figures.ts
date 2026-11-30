@@ -463,6 +463,50 @@ def aim():
     label(img, "y = flat sin(yaw)", (196, 196), INK, 0.36)
     save("aim-angles.jpg", img)
 
+    def triangle(img, o, tip, across, up, angle, colour=CYAN):
+        """A right triangle: the arrow o to tip, its across and up sides, and the angle at o."""
+        dashed(img, o, (tip[0], o[1]), MUTED)
+        dashed(img, (tip[0], o[1]), tip, MUTED)
+        arrow(img, o, tip, colour)
+        deg = math.degrees(math.atan2(o[1] - tip[1], tip[0] - o[0]))
+        cv2.ellipse(img, o, (36, 36), 0, -deg, 0, INK, 1, cv2.LINE_AA)
+        label(img, angle, (o[0] + 42, o[1] - 6), INK, 0.4)
+        label(img, across, (o[0] + 40, o[1] + 18), MUTED, 0.4)
+        label(img, up, (int(tip[0]) + 6, int((o[1] + tip[1]) / 2) + 5), MUTED, 0.4)
+
+    # Back from two sides to the angle: arctan2, then degrees. A wide banner.
+    img = np.full((112, 640, 3), NAVY, np.uint8)
+    triangle(img, (20, 84), (150, 16), "across", "up", "angle")
+    label(img, "np.arctan2(up, across)", (214, 32), CYAN, 0.58)
+    label(img, "-> radians", (480, 32), MUTED, 0.5)
+    label(img, "np.degrees(radians)", (214, 64), CYAN, 0.58)
+    label(img, "-> degrees", (480, 64), MUTED, 0.5)
+    label(img, "up first, then across", (214, 96), VIOLET, 0.45)
+    label(img, "a full turn: 6.28 radians = 360 degrees", (370, 96), MUTED, 0.38)
+    save("aim-arctan2.jpg", img)
+
+    # Yaw: seen from above, across is vx and up is vy.
+    img = np.full((H, W, 3), NAVY, np.uint8)
+    label(img, "ABOVE", (262, 18), MUTED, 0.38)
+    cv2.rectangle(img, (14, 158), (42, 186), MUTED, 1)
+    triangle(img, (28, 172), (190, 62), "vx (ahead)", "vy (left)", "yaw")
+    label(img, "yaw:", (196, 196), INK, 0.4)
+    label(img, "across = vx", (196, 214), MUTED, 0.4)
+    label(img, "up = vy", (196, 232), MUTED, 0.4)
+    save("aim-yaw.jpg", img)
+
+    # Pitch: seen from the side, across is the flat part and up is vz.
+    img = np.full((H, W, 3), NAVY, np.uint8)
+    label(img, "SIDE", (270, 18), MUTED, 0.38)
+    cv2.line(img, (0, 172), (W, 172), MUTED, 1)
+    triangle(img, (28, 172), (196, 60), "flat", "vz (up)", "pitch")
+    label(img, "pitch:", (196, 196), INK, 0.4)
+    label(img, "across = flat", (196, 214), MUTED, 0.4)
+    label(img, "up = vz", (196, 232), MUTED, 0.4)
+    label(img, "flat: the arrow's length", (8, 24), CYAN, 0.38)
+    label(img, "seen from above", (8, 42), CYAN, 0.38)
+    save("aim-pitch.jpg", img)
+
     # Velocities add tip to tail: robot + shooter = ball.
     img = np.full((H, W, 3), NAVY, np.uint8)
     label(img, "ABOVE", (262, 16), MUTED, 0.38)

@@ -141,8 +141,10 @@ def aim_from(v):
     vx, vy, vz = v
     # STEP 2: speed is how long the velocity arrow is
     speed = 0.0
-    # STEP 3: the angles
+    # STEP 3: yaw, the angle seen from above
     yaw = 0.0
+    # STEP 4: pitch, the angle seen from the side
+    flat = 0.0
     pitch = 0.0
     return speed, yaw, pitch
 
@@ -164,7 +166,8 @@ def aim_from(v):
     vx, vy, vz = v
     speed = np.sqrt(vx**2 + vy**2 + vz**2)
     yaw = np.degrees(np.arctan2(vy, vx))
-    pitch = np.degrees(np.arctan2(vz, np.sqrt(vx**2 + vy**2)))
+    flat = np.sqrt(vx**2 + vy**2)
+    pitch = np.degrees(np.arctan2(vz, flat))
     return speed, yaw, pitch
 `;
 
@@ -873,11 +876,35 @@ export const AIM_LEVELS: Level[] = [
 			},
 			{
 				title: "Speed",
-				body: "Speed is the length of the velocity arrow: √(vx² + vy² + vz²), Pythagoras in 3D. Set `speed` under STEP 2. The readout should match the speed dial.",
+				body: "Speed is the length of the velocity arrow: √(vx² + vy² + vz²), Pythagoras in 3D. In Python, `vx**2` is vx squared and `np.sqrt(...)` is a square root. Set `speed` under STEP 2. The readout should match the speed dial.",
 			},
 			{
-				title: "Angles",
-				body: "Under STEP 3, go back from the arrow to the angles. Yaw is the angle of (vx, vy) seen from above; pitch is the angle of vz against the flat part. `np.arctan2(y, x)` gives the angle of a point in any direction, in radians.",
+				title: "Yaw",
+				body: "Now go back from the arrow to the angles. Any angle in a right triangle comes from its two short sides: `np.arctan2(up, across)` gives it, **up side first**. It answers in radians, but the dials read degrees, so wrap it in `np.degrees(...)`. Seen from above, the arrow goes vx ahead and vy left. Which side is up and which is across? Set `yaw` under STEP 3 and turn the yaw dial: the readout should follow it, left and right.",
+				images: [
+					{
+						src: "/figures/aim-arctan2.jpg",
+						alt: "A right triangle with an across side and an up side. np.arctan2(up, across) gives the angle in radians, and np.degrees turns radians into degrees.",
+						caption: "two sides in, angle out",
+						wide: true,
+					},
+					{
+						src: "/figures/aim-yaw.jpg",
+						alt: "The velocity seen from above: vx ahead along the bottom, vy to the left up the side, and yaw the angle at the robot.",
+						caption: "yaw, seen from above",
+					},
+				],
+			},
+			{
+				title: "Pitch",
+				body: "Pitch is the same trick, seen from the side. The up side is vz. The across side is the **flat** part: how long the arrow looks from above, Pythagoras again with only vx and vy. Set `flat`, then `pitch`, under STEP 4, and check the readout follows the pitch dial.",
+				images: [
+					{
+						src: "/figures/aim-pitch.jpg",
+						alt: "The velocity seen from the side: the flat part along the ground, vz up the side, and pitch the angle at the start.",
+						caption: "pitch, seen from the side",
+					},
+				],
 			},
 			{
 				title: "Aim by hand",
@@ -895,8 +922,8 @@ export const AIM_LEVELS: Level[] = [
 			"Ask the room how many ways there are to hit the target. Infinitely many: a fast flat shot, a slow lob, everything in between. That's the free choice level 10 pins down with flight time.",
 		],
 		hints: [
-			'Speed is Pythagoras: square the three parts, add, square-root. For the angles, `np.arctan2(up, across)` gives the angle in radians and `np.degrees` turns it into degrees. For pitch, "across" is the flat part, √(vx² + vy²).',
-			"```\nspeed = np.sqrt(vx**2 + vy**2 + vz**2)\nyaw = np.degrees(np.arctan2(vy, vx))\npitch = np.degrees(np.arctan2(vz, np.sqrt(vx**2 + vy**2)))\n```",
+			"Every angle is `np.degrees(np.arctan2(up, across))`; only the sides change. Yaw, from above: up is vy, across is vx. Pitch, from the side: up is vz, across is flat. `flat` is `np.sqrt(...)` of vx and vy squared, like speed without vz.",
+			"```\nspeed = np.sqrt(vx**2 + vy**2 + vz**2)\nyaw = np.degrees(np.arctan2(vy, vx))\nflat = np.sqrt(vx**2 + vy**2)\npitch = np.degrees(np.arctan2(vz, flat))\n```",
 		],
 		why: "Velocity is a direction and a speed. The flywheel sets the speed and the turret sets the direction, and the trig turns one into the other.",
 		clips: [],
@@ -915,8 +942,8 @@ export const AIM_LEVELS: Level[] = [
 					"yaw = np.degrees(np.arctan2(vy, vx))",
 					"yaw = np.arctan2(vy, vx)",
 				).replace(
-					"pitch = np.degrees(np.arctan2(vz, np.sqrt(vx**2 + vy**2)))",
-					"pitch = np.arctan2(vz, np.sqrt(vx**2 + vy**2))",
+					"pitch = np.degrees(np.arctan2(vz, flat))",
+					"pitch = np.arctan2(vz, flat)",
 				),
 				expect: /gives radians/,
 			},

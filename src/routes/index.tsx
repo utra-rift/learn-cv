@@ -64,10 +64,11 @@ function Home() {
 								<ArrowRight />
 							</Link>
 						</Button>
-						{aim && (!started || next.lesson !== 2) && (
+						{aim && (
 							<Button asChild variant="outline" size="lg">
 								<Link to="/level/$levelId" params={{ levelId: aim.id }}>
-									Lesson 2: {LESSONS[2].title}
+									Begin at lesson 2
+									<ArrowRight />
 								</Link>
 							</Button>
 						)}
